@@ -10,7 +10,27 @@
                      includeMetadataChanges:(BOOL)includeMetadataChanges
                                     appName:(NSString *)appName
                                  databaseId:(NSString *)databaseId {
+  return [self querySnapshotToDictionary:source
+                                snapshot:snapshot
+                  includeMetadataChanges:includeMetadataChanges
+                            indexChanges:NO
+                                 appName:appName
+                              databaseId:databaseId];
+}
+
++ (BOOL)querySnapshotIndexesChanges:(NSDictionary *)options {
+  id format = options[@"querySnapshotFormat"];
+  return [format isKindOfClass:[NSNumber class]] && [format integerValue] >= 1;
+}
+
++ (NSDictionary *)querySnapshotToDictionary:(NSString *)source
+                                   snapshot:(FIRQuerySnapshot *)snapshot
+                     includeMetadataChanges:(BOOL)includeMetadataChanges
+                               indexChanges:(BOOL)indexChanges
+                                    appName:(NSString *)appName
+                                 databaseId:(NSString *)databaseId {
   (void)snapshot;
+  (void)indexChanges;
   return @{
     @"source" : source ?: @"",
     @"includeMetadataChanges" : @(includeMetadataChanges),

@@ -55,6 +55,10 @@ public class ReactNativeFirebaseFirestoreQuery {
   }
 
   public Task<WritableMap> get(Executor executor, Source source) {
+    return get(executor, source, ReactNativeFirebaseFirestoreSerialize.QUERY_SNAPSHOT_FORMAT_FULL);
+  }
+
+  public Task<WritableMap> get(Executor executor, Source source, int querySnapshotFormat) {
     // Non-blocking: do not Tasks.await on the shared single-thread module executor.
     // See FirestoreAsyncTaskMap / issue #9278.
     return FirestoreAsyncTaskMap.map(
@@ -62,7 +66,8 @@ public class ReactNativeFirebaseFirestoreQuery {
         executor,
         task -> {
           QuerySnapshot querySnapshot = task.getResult();
-          return snapshotToWritableMap(this.appName, this.databaseId, "get", querySnapshot, null);
+          return snapshotToWritableMap(
+              this.appName, this.databaseId, "get", querySnapshot, null, querySnapshotFormat);
         });
   }
 

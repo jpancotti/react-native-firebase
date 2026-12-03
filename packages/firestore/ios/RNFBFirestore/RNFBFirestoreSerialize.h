@@ -35,6 +35,20 @@
                                     appName:(NSString *)appName
                                  databaseId:(NSString *)databaseId;
 
+// The query snapshot format JavaScript asks for, in its get and listener options. JavaScript that
+// does not ask gets every change's document in full, so a native build never sends a format its
+// JavaScript cannot read.
++ (BOOL)querySnapshotIndexesChanges:(NSDictionary *)options;
+
+// With indexChanges, added and modified changes name their document by its index in "documents"
+// ("di") instead of carrying it in full.
++ (NSDictionary *)querySnapshotToDictionary:(NSString *)source
+                                   snapshot:(FIRQuerySnapshot *)snapshot
+                     includeMetadataChanges:(BOOL)includeMetadataChanges
+                               indexChanges:(BOOL)indexChanges
+                                    appName:(NSString *)appName
+                                 databaseId:(NSString *)databaseId;
+
 + (NSDictionary *)documentChangeToDictionary:(FIRDocumentChange *)documentChange
                             isMetadataChange:(BOOL)isMetadataChange
                                      appName:(NSString *)appName

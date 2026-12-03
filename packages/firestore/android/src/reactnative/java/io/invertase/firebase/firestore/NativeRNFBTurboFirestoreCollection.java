@@ -21,6 +21,7 @@ import static com.google.firebase.firestore.AggregateField.average;
 import static com.google.firebase.firestore.AggregateField.sum;
 import static io.invertase.firebase.common.ReactNativeFirebaseModule.rejectPromiseWithCodeAndMessage;
 import static io.invertase.firebase.firestore.ReactNativeFirebaseFirestoreCommon.rejectPromiseFirestoreException;
+import static io.invertase.firebase.firestore.ReactNativeFirebaseFirestoreSerialize.getQuerySnapshotFormat;
 import static io.invertase.firebase.firestore.ReactNativeFirebaseFirestoreSerialize.snapshotToWritableMap;
 import static io.invertase.firebase.firestore.UniversalFirebaseFirestoreCommon.getFirestoreForApp;
 import static io.invertase.firebase.firestore.UniversalFirebaseFirestoreCommon.getQueryForFirestore;
@@ -147,7 +148,11 @@ public class NativeRNFBTurboFirestoreCollection extends NativeRNFBTurboFirestore
                   ReactNativeFirebaseFirestoreQuery firestoreQuery =
                       new ReactNativeFirebaseFirestoreQuery(
                           appName, databaseId, query, filters, orders, options);
-                  handleQueryGet(firestoreQuery, getSource(getOptions), promise);
+                  handleQueryGet(
+                      firestoreQuery,
+                      getSource(getOptions),
+                      getQuerySnapshotFormat(getOptions),
+                      promise);
                 }
               } else {
                 rejectPromiseFirestoreException(promise, task.getException());
@@ -332,7 +337,8 @@ public class NativeRNFBTurboFirestoreCollection extends NativeRNFBTurboFirestore
             filters,
             orders,
             options);
-    handleQueryGet(firestoreQuery, getSource(getOptions), promise);
+    handleQueryGet(
+        firestoreQuery, getSource(getOptions), getQuerySnapshotFormat(getOptions), promise);
   }
 
   private void handleQueryOnSnapshot(
@@ -362,13 +368,20 @@ public class NativeRNFBTurboFirestoreCollection extends NativeRNFBTurboFirestore
       snapshotListenOptionsBuilder.setSource(ListenSource.DEFAULT);
     }
 
+    final int querySnapshotFormat = getQuerySnapshotFormat(listenerOptions);
     final EventListener<QuerySnapshot> listener =
         (querySnapshot, exception) -> {
           if (exception != null) {
             collectionSnapshotListeners.takeAndRemove((int) listenerId);
             sendOnSnapshotError(appName, databaseId, listenerId, exception);
           } else {
-            sendOnSnapshotEvent(appName, databaseId, listenerId, querySnapshot, metadataChanges);
+            sendOnSnapshotEvent(
+                appName,
+                databaseId,
+                listenerId,
+                querySnapshot,
+                metadataChanges,
+                querySnapshotFormat);
           }
         };
 
@@ -379,10 +392,13 @@ public class NativeRNFBTurboFirestoreCollection extends NativeRNFBTurboFirestore
   }
 
   private void handleQueryGet(
-      ReactNativeFirebaseFirestoreQuery firestoreQuery, Source source, Promise promise) {
+      ReactNativeFirebaseFirestoreQuery firestoreQuery,
+      Source source,
+      int querySnapshotFormat,
+      Promise promise) {
     try {
       firestoreQuery
-          .get(turboSupport.getExecutor(), source)
+          .get(turboSupport.getExecutor(), source, querySnapshotFormat)
           .addOnCompleteListener(
               task -> {
                 if (task.isSuccessful()) {
@@ -401,13 +417,19 @@ public class NativeRNFBTurboFirestoreCollection extends NativeRNFBTurboFirestore
       String databaseId,
       double listenerId,
       QuerySnapshot querySnapshot,
-      MetadataChanges metadataChanges) {
+      MetadataChanges metadataChanges,
+      int querySnapshotFormat) {
     try {
       Tasks.call(
               turboSupport.getTransactionalExecutor(Integer.toString((int) listenerId)),
               () ->
                   snapshotToWritableMap(
-                      appName, databaseId, "onSnapshot", querySnapshot, metadataChanges))
+                      appName,
+                      databaseId,
+                      "onSnapshot",
+                      querySnapshot,
+                      metadataChanges,
+                      querySnapshotFormat))
           .addOnCompleteListener(
               task -> {
                 if (task.isSuccessful()) {

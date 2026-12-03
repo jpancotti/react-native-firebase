@@ -176,12 +176,14 @@ static NSString *const RNFB_FIRESTORE_COLLECTION_SYNC = @"firestore_collection_s
                                                             options:options];
                   FIRFirestoreSource source =
                       [RNFBFirestoreCollectionModuleHelper getSource:getOptions];
-                  [RNFBFirestoreCollectionModuleHelper handleQueryGet:firebaseApp
-                                                           databaseId:databaseId
-                                                       firestoreQuery:firestoreQuery
-                                                               source:source
-                                                              resolve:resolve
-                                                               reject:reject];
+                  [RNFBFirestoreCollectionModuleHelper
+                      handleQueryGet:firebaseApp
+                          databaseId:databaseId
+                      firestoreQuery:firestoreQuery
+                              source:source
+                        indexChanges:[RNFBFirestoreSerialize querySnapshotIndexesChanges:getOptions]
+                             resolve:resolve
+                              reject:reject];
                 }];
 }
 
@@ -375,12 +377,14 @@ static NSString *const RNFB_FIRESTORE_COLLECTION_SYNC = @"firestore_collection_s
                                                                               orders:orders
                                                                              options:options];
   FIRFirestoreSource source = [RNFBFirestoreCollectionModuleHelper getSource:getOptions];
-  [RNFBFirestoreCollectionModuleHelper handleQueryGet:firebaseApp
-                                           databaseId:databaseId
-                                       firestoreQuery:firestoreQuery
-                                               source:source
-                                              resolve:resolve
-                                               reject:reject];
+  [RNFBFirestoreCollectionModuleHelper
+      handleQueryGet:firebaseApp
+          databaseId:databaseId
+      firestoreQuery:firestoreQuery
+              source:source
+        indexChanges:[RNFBFirestoreSerialize querySnapshotIndexesChanges:getOptions]
+             resolve:resolve
+              reject:reject];
 }
 
 + (void)handleQueryOnSnapshot:(FIRApp *)firebaseApp
@@ -396,6 +400,7 @@ static NSString *const RNFB_FIRESTORE_COLLECTION_SYNC = @"firestore_collection_s
   if ([listenerOptions[KEY_SOURCE] isEqualToString:@"cache"]) {
     source = FIRListenSourceCache;
   }
+  BOOL indexChanges = [RNFBFirestoreSerialize querySnapshotIndexesChanges:listenerOptions];
 
   id listenerBlock = ^(FIRQuerySnapshot *snapshot, NSError *error) {
     if (error) {
@@ -409,7 +414,8 @@ static NSString *const RNFB_FIRESTORE_COLLECTION_SYNC = @"firestore_collection_s
                                                   databaseId:databaseId
                                                   listenerId:listenerId
                                                     snapshot:snapshot
-                                      includeMetadataChanges:includeMetadataChanges];
+                                      includeMetadataChanges:includeMetadataChanges
+                                                indexChanges:indexChanges];
     }
   };
 
@@ -425,6 +431,7 @@ static NSString *const RNFB_FIRESTORE_COLLECTION_SYNC = @"firestore_collection_s
             databaseId:(NSString *)databaseId
         firestoreQuery:(RNFBFirestoreQuery *)firestoreQuery
                 source:(FIRFirestoreSource)source
+          indexChanges:(BOOL)indexChanges
                resolve:(RCTPromiseResolveBlock)resolve
                 reject:(RCTPromiseRejectBlock)reject {
   [[firestoreQuery instance]
@@ -439,6 +446,7 @@ static NSString *const RNFB_FIRESTORE_COLLECTION_SYNC = @"firestore_collection_s
                           [RNFBFirestoreSerialize querySnapshotToDictionary:@"get"
                                                                    snapshot:snapshot
                                                      includeMetadataChanges:false
+                                                               indexChanges:indexChanges
                                                                     appName:appName
                                                                  databaseId:databaseId];
                       resolve(serialized);
@@ -450,12 +458,14 @@ static NSString *const RNFB_FIRESTORE_COLLECTION_SYNC = @"firestore_collection_s
                 databaseId:(NSString *)databaseId
                 listenerId:(nonnull NSNumber *)listenerId
                   snapshot:(FIRQuerySnapshot *)snapshot
-    includeMetadataChanges:(BOOL)includeMetadataChanges {
+    includeMetadataChanges:(BOOL)includeMetadataChanges
+              indexChanges:(BOOL)indexChanges {
   NSString *appName = [RNFBSharedUtils getAppJavaScriptName:firApp.name];
   NSDictionary *serialized =
       [RNFBFirestoreSerialize querySnapshotToDictionary:@"onSnapshot"
                                                snapshot:snapshot
                                  includeMetadataChanges:includeMetadataChanges
+                                           indexChanges:indexChanges
                                                 appName:appName
                                              databaseId:databaseId];
   [[RNFBRCTEventEmitter shared]

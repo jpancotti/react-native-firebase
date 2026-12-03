@@ -4,7 +4,7 @@ import DocumentReference from '../lib/FirestoreDocumentReference';
 import FirestorePath from '../lib/FirestorePath';
 import { Query } from '../lib/FirestoreQuery';
 import FirestoreQueryModifiers from '../lib/FirestoreQueryModifiers';
-import FirestoreQuerySnapshot from '../lib/FirestoreQuerySnapshot';
+import FirestoreQuerySnapshot, { QUERY_SNAPSHOT_FORMAT } from '../lib/FirestoreQuerySnapshot';
 import FirestoreDocumentSnapshot from '../lib/FirestoreDocumentSnapshot';
 import { onSnapshot } from '../lib/modular';
 import { parseSnapshotArgs } from '../lib/utils';
@@ -56,6 +56,7 @@ const targets = [
       new DocumentReference(firestore, FirestorePath.fromName('foo/bar')),
     snapshotBody: documentSnapshotBody,
     SnapshotClass: FirestoreDocumentSnapshot,
+    nativeListenOptions: {},
   },
   {
     name: 'query',
@@ -63,6 +64,8 @@ const targets = [
       new Query(firestore, FirestorePath.fromName('foo'), new FirestoreQueryModifiers()),
     snapshotBody: querySnapshotBody,
     SnapshotClass: FirestoreQuerySnapshot,
+    // Queries ask native for the query snapshot format this JavaScript reads.
+    nativeListenOptions: { querySnapshotFormat: QUERY_SNAPSHOT_FORMAT },
   },
 ] as const;
 
@@ -138,6 +141,7 @@ describe.each(targets)('$name onSnapshot listener callbacks', function (target) 
     expect(nativeListenOptions(firestore)).toEqual({
       includeMetadataChanges: true,
       source: 'default',
+      ...target.nativeListenOptions,
     });
 
     emit({ error: errorBody });
@@ -174,6 +178,7 @@ describe.each(targets)('$name onSnapshot listener callbacks', function (target) 
     expect(nativeListenOptions(firestore)).toEqual({
       includeMetadataChanges: false,
       source: 'cache',
+      ...target.nativeListenOptions,
     });
 
     emit({ error: errorBody });
@@ -207,6 +212,7 @@ describe.each(targets)('$name onSnapshot listener callbacks', function (target) 
     expect(nativeListenOptions(firestore)).toEqual({
       includeMetadataChanges: true,
       source: 'cache',
+      ...target.nativeListenOptions,
     });
 
     emit({ error: errorBody });

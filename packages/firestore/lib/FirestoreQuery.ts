@@ -28,7 +28,11 @@ import DocumentSnapshot from './FirestoreDocumentSnapshot';
 import { FieldPath, fromDotSeparatedString } from './FieldPath';
 import { _Filter, generateFilters } from './FirestoreFilter';
 import QueryModifiers, { getInOperatorValueLimit } from './FirestoreQueryModifiers';
-import QuerySnapshot, { type QuerySnapshotNativeData } from './FirestoreQuerySnapshot';
+import QuerySnapshot, {
+  type QuerySnapshotJsonNativeData,
+  type QuerySnapshotNativeData,
+  withQuerySnapshotFormat,
+} from './FirestoreQuerySnapshot';
 import {
   parseSnapshotArgs,
   throwIfLiteSdkSnapshotListenerUnsupported,
@@ -257,14 +261,14 @@ export class Query<
           this._modifiers.filters,
           this._modifiers.orders,
           this._modifiers.options,
-          options,
+          withQuerySnapshotFormat(options),
         )
         .then(
           (data: unknown) =>
             new QuerySnapshot(
               this._firestore,
               this,
-              data as QuerySnapshotNativeData,
+              data as QuerySnapshotNativeData | QuerySnapshotJsonNativeData,
               this._converter,
             ),
         );
@@ -279,14 +283,14 @@ export class Query<
         this._modifiers.filters,
         this._modifiers.orders,
         this._modifiers.options,
-        options,
+        withQuerySnapshotFormat(options),
       )
       .then(
         (data: unknown) =>
           new QuerySnapshot(
             this._firestore,
             this,
-            data as QuerySnapshotNativeData,
+            data as QuerySnapshotNativeData | QuerySnapshotJsonNativeData,
             this._converter,
           ),
       );
@@ -383,7 +387,7 @@ export class Query<
       (event: { body: FirestoreSyncEventBodyInternal }) => {
         const body = event.body as {
           error?: FirestoreSyncEventErrorInternal;
-          snapshot?: QuerySnapshotNativeData;
+          snapshot?: QuerySnapshotNativeData | QuerySnapshotJsonNativeData;
         };
         if (body.error) {
           onError(NativeError.fromEvent(body.error, 'firestore'));
@@ -409,7 +413,7 @@ export class Query<
         this._modifiers.orders,
         this._modifiers.options,
         listenerId,
-        snapshotListenOptions,
+        withQuerySnapshotFormat(snapshotListenOptions),
       );
     } else {
       this._firestore.native.collectionOnSnapshot(
@@ -419,7 +423,7 @@ export class Query<
         this._modifiers.orders,
         this._modifiers.options,
         listenerId,
-        snapshotListenOptions,
+        withQuerySnapshotFormat(snapshotListenOptions),
       );
     }
 

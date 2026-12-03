@@ -1,6 +1,10 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 
+import FirestorePath from '../lib/FirestorePath';
+import { Query as QueryImplementation } from '../lib/FirestoreQuery';
+import FirestoreQueryModifiers from '../lib/FirestoreQueryModifiers';
 import FirestoreQuerySnapshot, {
+  QUERY_SNAPSHOT_FORMAT,
   type QuerySnapshotNativeData,
 } from '../lib/FirestoreQuerySnapshot';
 import type { Query } from '../lib/FirestoreQuery';
@@ -117,5 +121,98 @@ describe('QuerySnapshot.docChanges()', function () {
       ['added', 'a', { name: 'a' }, -1, 0],
       ['modified', 'b', { name: 'b' }, 1, 1],
     ]);
+  });
+});
+
+// Every value type the native serializers send, with strings JSON has to escape.
+function typedDocument(id: string): QuerySnapshotNativeData['documents'][0] {
+  return {
+    path: `items/${id}`,
+    exists: true,
+    metadata: [true, false],
+    data: {
+      name: getTypeMapInt('string', `"${id}" \\ \n \u0001 \u2028 ✓ 🚗`),
+      empty: getTypeMapInt('stringEmpty'),
+      count: getTypeMapInt('double', 12),
+      ratio: getTypeMapInt('double', 0.1),
+      large: getTypeMapInt('double', 2 ** 53 + 2),
+      tiny: getTypeMapInt('double', 5e-324),
+      notANumber: getTypeMapInt('nan'),
+      negativeInfinity: getTypeMapInt('-infinity'),
+      flag: getTypeMapInt('booleanTrue'),
+      nothing: getTypeMapInt('null'),
+      at: getTypeMapInt('timestamp', [1700000000, 123000000]),
+      where: getTypeMapInt('geopoint', [37.7749, -122.4194]),
+      bytes: getTypeMapInt('blob', 'AAEC/w=='),
+      embedding: getTypeMapInt('vector', [1, 2.5]),
+      list: getTypeMapInt('array', [getTypeMapInt('booleanFalse'), getTypeMapInt('double', -3)]),
+      nested: getTypeMapInt('object', { inner: getTypeMapInt('string', id) }),
+    },
+  };
+}
+
+const typedSnapshot: QuerySnapshotNativeData = {
+  source: 'get',
+  excludesMetadataChanges: true,
+  metadata: [true, false],
+  documents: [typedDocument('b'), typedDocument('a')],
+  changes: [
+    { type: 'r', doc: typedDocument('c'), ni: -1, oi: 1, isMetadataChange: false },
+    { type: 'a', di: 1, ni: 0, oi: -1, isMetadataChange: false },
+    { type: 'm', di: 0, ni: 0, oi: 1, isMetadataChange: false },
+  ],
+};
+
+function contentsOf(snapshot: FirestoreQuerySnapshot): unknown {
+  return {
+    docs: snapshot.docs.map(doc => [doc.id, doc.data(), doc.metadata.fromCache]),
+    changes: snapshot
+      .docChanges()
+      .map(change => [
+        change.type,
+        change.doc.id,
+        change.doc.data(),
+        change.oldIndex,
+        change.newIndex,
+      ]),
+    fromCache: snapshot.metadata.fromCache,
+    hasPendingWrites: snapshot.metadata.hasPendingWrites,
+  };
+}
+
+describe('QuerySnapshot sent as one JSON string', function () {
+  it('reads the same documents, changes and metadata as the map payload', function () {
+    const fromMaps = new FirestoreQuerySnapshot(firestore, query, typedSnapshot, null);
+    const fromJson = new FirestoreQuerySnapshot(
+      firestore,
+      query,
+      { json: JSON.stringify(typedSnapshot) },
+      null,
+    );
+
+    expect(contentsOf(fromJson)).toEqual(contentsOf(fromMaps));
+    expect(fromJson.docs[1]!.data()?.name).toBe('"a" \\ \n \u0001 \u2028 ✓ 🚗');
+  });
+
+  it("asks native for the format on get() and keeps the caller's source", async function () {
+    const collectionGet = jest.fn(async () => ({ json: JSON.stringify(typedSnapshot) }));
+    const nativeFirestore = {
+      ...firestore,
+      native: { collectionGet },
+    } as unknown as FirestoreInternal;
+    const itemsQuery = new QueryImplementation(
+      nativeFirestore,
+      FirestorePath.fromName('items'),
+      new FirestoreQueryModifiers(),
+    );
+
+    const snapshot = await itemsQuery.get({ source: 'cache' });
+
+    expect(collectionGet).toHaveBeenCalledTimes(1);
+    expect((collectionGet.mock.calls[0] as unknown[])[5]).toEqual({
+      source: 'cache',
+      querySnapshotFormat: QUERY_SNAPSHOT_FORMAT,
+    });
+    expect(snapshot.docs.map(doc => doc.id)).toEqual(['b', 'a']);
   });
 });

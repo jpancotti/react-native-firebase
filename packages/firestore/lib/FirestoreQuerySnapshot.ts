@@ -62,6 +62,33 @@ export interface QuerySnapshotNativeData {
   metadata: [boolean, boolean];
 }
 
+// The same data sent as one JSON string (format 2).
+export interface QuerySnapshotJsonNativeData {
+  json: string;
+}
+
+// The query snapshot format this JavaScript reads, sent in get and listener options. Native code
+// changes its payload only when asked, so a native build paired with older JavaScript keeps sending
+// every change's document in full.
+//   1: added and modified changes name their document by index (`di`).
+//   2: as 1, and the platform may send the whole snapshot as one JSON string (`json`).
+export const QUERY_SNAPSHOT_FORMAT = 2;
+
+export function withQuerySnapshotFormat<T extends object>(
+  options: T | undefined,
+): T & { querySnapshotFormat: number } {
+  return { ...(options as T), querySnapshotFormat: QUERY_SNAPSHOT_FORMAT };
+}
+
+function readNativeData(
+  nativeData: QuerySnapshotNativeData | QuerySnapshotJsonNativeData,
+): QuerySnapshotNativeData {
+  if (typeof (nativeData as QuerySnapshotJsonNativeData).json === 'string') {
+    return JSON.parse((nativeData as QuerySnapshotJsonNativeData).json) as QuerySnapshotNativeData;
+  }
+  return nativeData as QuerySnapshotNativeData;
+}
+
 // A change that names its document by index (`di`) gets that document from the snapshot's `documents`.
 function changeNativeData(
   change: QuerySnapshotNativeData['changes'][0],
@@ -87,9 +114,10 @@ export default class QuerySnapshot<
   constructor(
     firestore: FirestoreInternal,
     query: QueryImplementation<AppModelType, DbModelType>,
-    nativeData: QuerySnapshotNativeData,
+    payload: QuerySnapshotNativeData | QuerySnapshotJsonNativeData,
     converter: FirestoreDataConverter<AppModelType, DbModelType> | null,
   ) {
+    const nativeData = readNativeData(payload);
     this._query = query;
     this._source = nativeData.source;
     this._excludesMetadataChanges = nativeData.excludesMetadataChanges;

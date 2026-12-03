@@ -41,6 +41,9 @@ static NSString *const KEY_DOC_CHANGE_TYPE = @"type";
 static NSString *const KEY_DOC_CHANGE_DOCUMENT = @"doc";
 // Index in "documents" of an added or modified document; sent instead of KEY_DOC_CHANGE_DOCUMENT.
 static NSString *const KEY_DOC_CHANGE_DOCUMENT_INDEX = @"di";
+static NSString *const KEY_QUERY_SNAPSHOT_FORMAT = @"querySnapshotFormat";
+// Added and modified changes name their document by index; see querySnapshotIndexesChanges:.
+static NSInteger const QUERY_SNAPSHOT_FORMAT_INDEXED = 1;
 static NSString *const KEY_DOC_CHANGE_NEW_INDEX = @"ni";
 static NSString *const KEY_DOC_CHANGE_OLD_INDEX = @"oi";
 
@@ -79,6 +82,26 @@ enum TYPE_MAP {
                      includeMetadataChanges:(BOOL)includeMetadataChanges
                                     appName:(NSString *)appName
                                  databaseId:(NSString *)databaseId {
+  return [self querySnapshotToDictionary:source
+                                snapshot:snapshot
+                  includeMetadataChanges:includeMetadataChanges
+                            indexChanges:NO
+                                 appName:appName
+                              databaseId:databaseId];
+}
+
++ (BOOL)querySnapshotIndexesChanges:(NSDictionary *)options {
+  id format = options[KEY_QUERY_SNAPSHOT_FORMAT];
+  return [format isKindOfClass:[NSNumber class]] &&
+         [format integerValue] >= QUERY_SNAPSHOT_FORMAT_INDEXED;
+}
+
++ (NSDictionary *)querySnapshotToDictionary:(NSString *)source
+                                   snapshot:(FIRQuerySnapshot *)snapshot
+                     includeMetadataChanges:(BOOL)includeMetadataChanges
+                               indexChanges:(BOOL)indexChanges
+                                    appName:(NSString *)appName
+                                 databaseId:(NSString *)databaseId {
   NSMutableArray *metadata = [[NSMutableArray alloc] init];
   NSMutableDictionary *snapshotMap = [[NSMutableDictionary alloc] init];
 
@@ -91,14 +114,15 @@ enum TYPE_MAP {
   NSString *firestoreKey = [RNFBFirestoreCommon createFirestoreKeyWithAppName:appName
                                                                    databaseId:databaseId];
 
-  // set documents. Each is serialized once; changes name added and modified ones by index.
+  // set documents. Each is serialized once; when indexing, changes name added and modified ones
+  // by index.
   NSMutableArray *documents = [[NSMutableArray alloc] initWithCapacity:documentSnapshots.count];
   NSMutableDictionary<NSString *, NSNumber *> *documentIndexByPath =
-      [[NSMutableDictionary alloc] initWithCapacity:documentSnapshots.count];
+      indexChanges ? [[NSMutableDictionary alloc] initWithCapacity:documentSnapshots.count] : nil;
   NSUInteger documentIndex = 0;
   for (FIRDocumentSnapshot *documentSnapshot in documentSnapshots) {
     NSString *path = documentSnapshot.reference.path;
-    if (path != nil) {
+    if (documentIndexByPath != nil && path != nil) {
       documentIndexByPath[path] = @(documentIndex);
     }
     documentIndex++;
